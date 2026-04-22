@@ -3,7 +3,10 @@ services:
   mariadb:
     hostname: mariadb
     image: mariadb
-    network_mode: host
+    networks:
+      - archapplnet
+    ports:
+      - 3306:3306
     environment:
       MYSQL_ROOT_PASSWORD: archappl
       MYSQL_DATABASE: archappl
@@ -14,19 +17,34 @@ services:
       - mariainit:/docker-entrypoint-initdb.d
   archappl:
     hostname: archappl
-    network_mode: host
+    networks:
+      - archapplnet
     depends_on:
       - mariadb
     ports:
       - 8080:8080
-    image: ghcr.io/archiver-appliance/epicsarchiverap:singletomcat-2a57e09
+    image: ghcr.io/archiver-appliance/epicsarchiverap:singletomcat-e961d06
     environment:
       ARCHAPPL_APPLIANCES: /usr/local/tomcat/archappl_conf/singleappliances.xml
     volumes:
         - archapplconfig:/usr/local/tomcat/archappl_conf
         - archapplstorage:/usr/local/tomcat/storage/
-        - archappltomcatconfig:/usr/local/tomcat/conf
-  
+  epicsiocs:
+    hostname: epicsiocs
+    build:
+      context: ./ioc
+      dockerfile: Dockerfile
+    networks:
+      - archapplnet
+    ports:
+      - 5064:5064
+      - 5065:5065
+    environment:
+      IOC_NAME: IOC
+    volumes:
+      - ./ioc/basic.db:/basic.db
+networks:
+  archapplnet:
 
 volumes:
   archappldata:
@@ -43,10 +61,4 @@ volumes:
     driver_opts:
       type: none
       device: ./archappl/conf
-      o: bind
-  archappltomcatconfig:
-    driver: local
-    driver_opts:
-      type: none
-      device: ./archappl/tomcatconf
       o: bind
